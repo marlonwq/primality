@@ -3,6 +3,8 @@
 A zero-runtime-dependency TypeScript library for probabilistic primality testing with BigInt. Includes Miller-Rabin and Fermat, with uniformly sampled bases from Web Crypto.
 
 [![NPM Version](https://img.shields.io/npm/v/@marlonwq/primality)](https://www.npmjs.com/package/@marlonwq/primality)
+[![NPM Downloads](https://img.shields.io/npm/dt/@marlonwq/primality)](https://www.npmjs.com/package/@marlonwq/primality)
+[![GitHub Repo stars](https://img.shields.io/github/stars/marlonwq/primality)](https://github.com/marlonwq/primality)
 [![License](https://img.shields.io/npm/l/@marlonwq/primality)](https://github.com/marlonwq/primality/blob/main/LICENSE)
 
 ## Requirements
