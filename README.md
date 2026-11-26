@@ -87,25 +87,22 @@ Benchmarks compare both algorithms at five rounds on 127-, 521- and 1279-bit Mer
 
 ## Releases
 
-See [CHANGELOG.md](CHANGELOG.md) for pending changes. The package version remains unchanged until release preparation.
+See [CHANGELOG.md](CHANGELOG.md) for released changes. The version in `package.json` changes only during release preparation.
 
-For the pending changes, use a **major release**: the explicit Node.js 20+ / Web Crypto requirement and package export restrictions can break older consumers. From 1.0.0, that means 2.0.0. Pure backward-compatible fixes would normally use a patch release, such as 1.0.1; additive compatible features use a minor release.
+Use semver: breaking changes require a major bump, backward-compatible fixes a patch, and additive compatible features a minor. Version 2.0.0 was major because of the Node.js 20+/Web Crypto requirement and the package export restrictions.
 
-After reviewing and committing the changes on a clean working tree:
+Publishing is triggered by pushing a `v*` tag. `.github/workflows/publish.yml` runs the full validation through `prepublishOnly` and publishes with npm trusted publishing (OIDC), so no long-lived npm token is stored. The workflow skips tags whose version is already on the registry, so older tags such as `v1.0.0` are harmless.
+
+One-time setup: in npmjs.com, open the package settings, go to **Trusted publishing**, add GitHub Actions with user `marlonwq`, repository `primality`, workflow filename `publish.yml`, and allow `npm publish`. The first publish from a new configuration must succeed within 2 days.
+
+Before running `npm version`, move the Unreleased changelog entry into an actual dated release section and commit it. Then, on a clean working tree:
 
 ```sh
-npm version major
-# Updates package.json and creates the version commit and v2.0.0 tag.
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm check:package
-npm pack --dry-run
-npm publish --access public
-# Push the release commit and matching tag to GitHub after publication succeeds.
+npm version major   # or minor/patch; creates the version commit and tag
+git push origin main --follow-tags
 ```
 
-Before running `npm version`, move the Unreleased changelog entry into the actual release version with its release date. Create a GitHub Release from the matching tag and reuse those notes. GitHub tags/releases and npm publication are separate actions: updating one does not publish the other.
+GitHub Actions validates, builds and publishes the package with provenance. Afterwards, create a GitHub Release from the pushed tag and reuse the changelog notes, and confirm with `npm view @marlonwq/primality version`.
 
 ## License
 
