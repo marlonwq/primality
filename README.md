@@ -1,18 +1,18 @@
 # Primality
-A high-performance TypeScript library for primality testing using Miller-Rabin and Fermat algorithms. Designed with BigInt support for cryptographic-grade calculations.
+
+A zero-runtime-dependency TypeScript library for probabilistic primality testing with BigInt. Includes Miller-Rabin and Fermat, with uniformly sampled bases from Web Crypto.
 
 [![NPM Version](https://img.shields.io/npm/v/@marlonwq/primality)](https://www.npmjs.com/package/@marlonwq/primality)
-[![NPM Downloads](https://img.shields.io/npm/dt/@marlonwq/primality)](https://www.npmjs.com/package/@marlonwq/primality)
-![GitHub Repo stars](https://img.shields.io/github/stars/marlonwq/primality)
 [![License](https://img.shields.io/npm/l/@marlonwq/primality)](https://github.com/marlonwq/primality/blob/main/LICENSE)
 
-## Features
-- **Miller-Rabin Test**: Robust probabilistic test.
-- **Fermat Primality Test**: Fast probabilistic test based on Fermat's Little Theorem.
-- **BigInt Support**: Test extremely large numbers without precision loss.
-- **Zero Dependencies**: Lightweight and optimized for performance.
+## Requirements
+
+Node.js 20+ or a browser with BigInt and `globalThis.crypto.getRandomValues`. Browser use requires an ESM-capable bundler or equivalent package resolution. Web Crypto must be available when random rounds are needed; the library throws instead of falling back to `Math.random()`.
+
+Both algorithms run synchronously. For large inputs in a browser, run them in a Web Worker to keep the interface responsive. Input size and round count determine execution time and memory use; arbitrary precision does not mean unlimited resources.
 
 ## Installation
+
 ```sh
 pnpm add @marlonwq/primality
 ```
@@ -22,49 +22,91 @@ pnpm add @marlonwq/primality
 ```typescript
 import { isPrimeMillerRabin, isPrimeFermat } from '@marlonwq/primality';
 
-// Using Miller-Rabin (Recommended for high accuracy)
-// Use the 'n' suffix for BigInt literals
-const num1 = 104729n;
-console.log(isPrimeMillerRabin(num1)); // true
+isPrimeMillerRabin(104729n); // true
+isPrimeMillerRabin(104729n, 40); // 40 rounds (the default)
+isPrimeMillerRabin(9n); // false
+isPrimeFermat(104729n); // true; defaults to 5 rounds
 
-// Using Fermat (Faster, but watch out for Carmichael numbers)
-const num2 = 561n; 
-console.log(isPrimeFermat(num2)); // true (Fermat's false positive)
-console.log(isPrimeMillerRabin(num2)); // false (Miller-Rabin's correct answer)
+// 561 is composite. Fermat may return true OR false, depending on the bases.
+isPrimeFermat(561n);
 ```
 
-## How it Works
+CommonJS is also supported:
 
-<details>
-<summary>Click to expand the mathematical background</summary>
-
-The Miller-Rabin test is an evolution of **Fermat's Little Theorem**. Fermat states that if $p$ is prime, then for any integer $a$, $a^{p-1} \equiv 1 \pmod p$. However, some composite numbers (known as **Carmichael numbers**) also satisfy this condition, leading to false positives.
-
-### The Miller-Rabin Secret
-The core of Miller-Rabin is the fact that in a prime field $\mathbb{Z}_p$, the equation $x^2 \equiv 1 \pmod p$ has only two solutions: $x = 1$ and $x = p - 1$ (or $-1$).
-
-**The Algorithm Steps:**
-1. Write $n - 1$ as $2^s \cdot d$ by repeatedly factoring out powers of 2.
-2. Pick a random base $a$ in the range $[2, n - 2]$.
-3. Compute $x = a^d \pmod n$. If $x = 1$ or $x = n - 1$, the number is a **probable prime**.
-4. Otherwise, square $x$ repeatedly ($x = x^2 \pmod n$) up to $s - 1$ times.
-5. If at any point $x = n - 1$, the number is a **probable prime**.
-6. If the loop finishes without ever hitting $n - 1$, the number is **definitely composite**.
-
-### Accuracy
-Miller-Rabin is a probabilistic algorithm. Each iteration ($k$) reduces the probability of a composite number being declared prime to less than $1/4$. With $k=40$, the error probability is less than $4^{-40}$ — a value so infinitesimal that it is statistically more likely for a meteor to strike your computer than for the test to provide a wrong answer.
-
-</details>
-
-## Contributing
-We use `pnpm` as our package manager. To get started:
-
+```javascript
+const { isPrimeMillerRabin } = require('@marlonwq/primality');
 ```
-pnpm install
-pnpm build
+
+## API contract
+
+- `isPrimeMillerRabin(n: bigint, k = 40): boolean`
+- `isPrimeFermat(n: bigint, iterations = 5): boolean`
+
+`false` means the input is not prime. `true` means it passed the test and is a **probable prime**, not a primality proof. Negative integers, zero and one return `false`.
+
+The input must be a `bigint`; other types throw `TypeError`. Round counts must be positive safe integers; zero, negative, fractional, infinite and `NaN` values throw `RangeError`. Validation happens even for small inputs that need no random rounds. Convert decimal strings directly with `BigInt(text)` rather than converting through `Number`.
+
+Only the two functions exported from the package root are public API. Internal helpers and deep implementation paths are unsupported.
+
+## Mathematics and accuracy
+
+Fermat's little theorem states that for a prime p and an integer a **not divisible by p**, a^(p-1) is congruent to 1 modulo p. The converse is false. Carmichael numbers satisfy this congruence for every base coprime to the candidate. A base sharing a factor with a Carmichael number can still expose it, so the result for 561 is not fixed. Increasing Fermat's round count does not give Miller-Rabin's error bound.
+
+For an odd candidate n greater than 3, Miller-Rabin:
+
+1. Writes n-1 as 2^s * d, with d odd.
+2. Samples a base uniformly from the inclusive interval [2, n-2].
+3. Computes x = a^d mod n. This round passes if x is 1 or n-1.
+4. Otherwise squares x modulo n up to s-1 times. The round passes if n-1 is reached; otherwise the candidate is composite.
+5. Repeats for all requested rounds. The candidate is a probable prime only if every round passes.
+
+For a **fixed odd composite candidate** and independent uniformly sampled bases, the probability of passing all k Miller-Rabin rounds is at most 4^(-k). At 40 rounds this is 2^(-80), approximately 8.27e-25. This is a bound on the test accepting a given composite, not the posterior probability that an arbitrary accepted input is composite.
+
+Both algorithms preserve integer precision throughout modular arithmetic and base generation. Random bytes come from `crypto.getRandomValues`; masking and rejection sampling avoid modulo bias.
+
+Reference: [Handbook of Applied Cryptography, Chapter 4](https://cacr.uwaterloo.ca/hac/about/chap4.pdf).
+
+## Scope
+
+This package is not an audited cryptographic system or a prime-generation API. BigInt operations are not guaranteed to be constant-time. Use reviewed cryptographic implementations for key generation. Prefer Miller-Rabin for general primality testing; Fermat is useful for learning and comparing algorithms.
+
+## Development and benchmarks
+
+```sh
+pnpm install --frozen-lockfile
+pnpm typecheck
 pnpm test
+pnpm build
+pnpm check:package
+pnpm bench
 ```
-If you find this project helpful, please consider contributing in the following ways: Submitting a [pull request](https://github.com/marlonwq/primality/pulls), opening an [issue](https://github.com/marlonwq/primality/issues), giving the project a star or [buying me a coffee!](https://ko-fi.com/marlonwq)!
+
+`pnpm typecheck` checks `src/`, `tests/` and `benchmarks/`. `pnpm test:watch` runs tests in watch mode. Tests include controlled random bases, Carmichael and strong pseudoprime examples, invalid arguments, and 1279-bit inputs. CI checks Node.js 20, 22 and 24 on Linux and Windows.
+
+Benchmarks compare both algorithms at five rounds on 127-, 521- and 1279-bit Mersenne primes, including random-base generation. Equal round counts do **not** imply equal confidence. Results depend on the runtime, hardware and input distribution; no universal speed advantage is claimed. To compare a future WebAssembly implementation, use the same inputs and round counts and include conversion and initialization costs.
+
+## Releases
+
+See [CHANGELOG.md](CHANGELOG.md) for pending changes. The package version remains unchanged until release preparation.
+
+For the pending changes, use a **major release**: the explicit Node.js 20+ / Web Crypto requirement and package export restrictions can break older consumers. From 1.0.0, that means 2.0.0. Pure backward-compatible fixes would normally use a patch release, such as 1.0.1; additive compatible features use a minor release.
+
+After reviewing and committing the changes on a clean working tree:
+
+```sh
+npm version major
+# Updates package.json and creates the version commit and v2.0.0 tag.
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm check:package
+npm pack --dry-run
+npm publish --access public
+# Push the release commit and matching tag to GitHub after publication succeeds.
+```
+
+Before running `npm version`, move the Unreleased changelog entry into the actual release version with its release date. Create a GitHub Release from the matching tag and reuse those notes. GitHub tags/releases and npm publication are separate actions: updating one does not publish the other.
 
 ## License
-[MIT](https://github.com/marlonwq/primality/blob/main/LICENSE)
+
+[MIT](LICENSE)

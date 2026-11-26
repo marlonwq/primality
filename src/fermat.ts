@@ -1,36 +1,19 @@
+import { getRandomBigInt, powerModular, validateInput } from './internal';
+
 /**
- * Fermat Primality Test
- * @param n - The number to test (BigInt)
- * @param iterations - Number of trials (higher is more accurate)
- * @returns boolean - True if probably prime, false if composite
+ * Returns false for composites, or true for probable primes.
+ * Carmichael numbers can pass every round; prefer Miller-Rabin.
+ * @throws TypeError for non-bigint inputs.
+ * @throws RangeError unless iterations is a positive safe integer.
  */
 export function isPrimeFermat(n: bigint, iterations: number = 5): boolean {
+  validateInput(n, iterations);
   if (n <= 1n) return false;
   if (n <= 3n) return true;
   if (n % 2n === 0n) return false;
-
   for (let i = 0; i < iterations; i++) {
-    // Generate a random base 'a' in range [2, n-2]
-    const a = BigInt(Math.floor(Math.random() * (Number(n) - 4))) + 2n;
-    
-    if (powerModular(a, n - 1n, n) !== 1n) {
-      return false; // Definitely composite
-    }
+    const a = getRandomBigInt(2n, n - 2n);
+    if (powerModular(a, n - 1n, n) !== 1n) return false;
   }
-
-  return true; // Probably prime
-}
-
-/**
- * Helper to calculate (base^exp) % mod efficiently
- */
-function powerModular(base: bigint, exp: bigint, mod: bigint): bigint {
-  let res = 1n;
-  base = base % mod;
-  while (exp > 0n) {
-    if (exp % 2n === 1n) res = (res * base) % mod;
-    base = (base * base) % mod;
-    exp = exp / 2n;
-  }
-  return res;
+  return true;
 }
